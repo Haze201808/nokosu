@@ -4,6 +4,13 @@ import os
 import anthropic
 from botocore.exceptions import ClientError
 
+# モデルは環境変数で切り替えられるようにする。未設定ならデフォルトを使う。
+# NOTE: 想定外の文字列が入ったときに気づけるよう、"claude-" で始まるかだけ軽くチェックしている。
+#       存在しないモデルIDの場合は、API呼び出し時に 404 not_found_error が返る。
+_DEFAULT_MODEL = "claude-sonnet-5-5"
+CLAUDE_MODEL = os.environ.get("CLAUDE_MODEL", _DEFAULT_MODEL)
+if not CLAUDE_MODEL.startswith("claude-"):
+    raise ValueError(f"CLAUDE_MODEL の値が不正: {CLAUDE_MODEL!r}")
 
 def get_api_key() -> str:
     """Secrets ManagerからAnthropic APIキーを取得（ローカルは.envから）"""
@@ -38,7 +45,7 @@ def ask_context_questions(content: str, tag: str) -> str:
 
     client = anthropic.Anthropic(api_key=get_api_key())
     message = client.messages.create(
-        model="claude-sonnet-4-6",
+        model=CLAUDE_MODEL,
         max_tokens=300,
         system=(
             "あなたは開発者の知識管理を助けるアシスタントです。\n"
@@ -66,7 +73,7 @@ def find_similar_logs(content: str, tag: str, past_logs: list) -> list[dict]:
 
     client = anthropic.Anthropic(api_key=get_api_key())
     message = client.messages.create(
-        model="claude-sonnet-4-6",
+        model=CLAUDE_MODEL,
         max_tokens=500,
         system=(
             "あなたは開発者の知識管理を助けるアシスタントです。\n"
@@ -90,7 +97,6 @@ def find_similar_logs(content: str, tag: str, past_logs: list) -> list[dict]:
         }],
     )
 
-    import json as _json
     try:
         result = _json.loads(message.content[0].text.strip())
         return [
@@ -128,7 +134,7 @@ def find_similar_and_suggest(content: str, tag: str, answer: str,
 
     client = anthropic.Anthropic(api_key=get_api_key())
     message = client.messages.create(
-        model="claude-sonnet-4-6",
+        model=CLAUDE_MODEL,
         max_tokens=600,
         system=(
             "あなたは開発者の知識管理を助けるアシスタントです。\n"
